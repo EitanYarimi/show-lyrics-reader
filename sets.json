@@ -1,12 +1,14 @@
 {
   "sets": [
     {
+      "id": "red-rock",
       "name": "Red Rock Setlist",
       "url": "./sets/red-rock-setlist.json",
       "image": "./banner.jpg",
       "theme": "red-rock"
     },
     {
+      "id": "woodstock",
       "name": "Out of the Woods",
       "url": "./sets/out-of-the-woods-setlist.json",
       "image": "./woodstock-banner.jpg",
