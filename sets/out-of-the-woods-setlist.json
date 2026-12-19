@@ -1,0 +1,186 @@
+[
+  {
+    "title": "Woodstock",
+    "artist": "Crosby, Stills, Nash & Young",
+    "tempo": 140,
+    "key": "Gm",
+    "duration": "",
+    "lyrics": ""
+  },
+  {
+    "title": "Me and Bobby McGee",
+    "artist": "Janis Joplin",
+    "tempo": 92,
+    "key": "Original",
+    "duration": "",
+    "lyrics": ""
+  },
+  {
+    "title": "Try",
+    "artist": "Janis Joplin",
+    "tempo": 115,
+    "key": "Original",
+    "duration": "",
+    "lyrics": ""
+  },
+  {
+    "title": "Soul Sacrifice",
+    "artist": "Santana",
+    "tempo": 136,
+    "key": "Original",
+    "duration": "",
+    "lyrics": ""
+  },
+  {
+    "title": "Long Train Runnin'",
+    "artist": "The Doobie Brothers",
+    "tempo": 118,
+    "key": "Original",
+    "duration": "",
+    "lyrics": ""
+  },
+  {
+    "title": "I Love You More Than You'll Ever Know",
+    "artist": "Blood, Sweat & Tears",
+    "tempo": 46,
+    "key": "Dm",
+    "duration": "",
+    "lyrics": ""
+  },
+  {
+    "title": "I Put A Spell On You",
+    "artist": "Creedence Clearwater Revival",
+    "tempo": 67,
+    "key": "Original",
+    "duration": "",
+    "lyrics": ""
+  },
+  {
+    "title": "Voodoo Chile",
+    "artist": "Jimi Hendrix",
+    "tempo": 90,
+    "key": "Original",
+    "duration": "",
+    "lyrics": ""
+  },
+  {
+    "title": "All Along the Watchtower",
+    "artist": "Jimi Hendrix",
+    "tempo": 115,
+    "key": "C#",
+    "duration": "",
+    "lyrics": ""
+  },
+  {
+    "title": "Go To The Mirror",
+    "artist": "The Who",
+    "tempo": 100,
+    "key": "Original",
+    "duration": "",
+    "lyrics": ""
+  },
+  {
+    "title": "White Rabbit",
+    "artist": "Jefferson Airplane",
+    "tempo": 104,
+    "key": "Original",
+    "duration": "",
+    "lyrics": ""
+  },
+  {
+    "title": "Pinball Wizard",
+    "artist": "The Who",
+    "tempo": 124,
+    "key": "Original",
+    "duration": "",
+    "lyrics": ""
+  },
+  {
+    "title": "With A Little Help From My Friends",
+    "artist": "Joe Cocker",
+    "tempo": 43,
+    "key": "D",
+    "duration": "",
+    "lyrics": ""
+  },
+  {
+    "title": "Somebody To Love",
+    "artist": "Jefferson Airplane",
+    "tempo": 130,
+    "key": "Original",
+    "duration": "",
+    "lyrics": ""
+  },
+  {
+    "title": "Fire",
+    "artist": "Jimi Hendrix",
+    "tempo": 150,
+    "key": "Original",
+    "duration": "",
+    "lyrics": ""
+  },
+  {
+    "title": "Purple Haze",
+    "artist": "Jimi Hendrix",
+    "tempo": 110,
+    "key": "Original",
+    "duration": "",
+    "lyrics": ""
+  },
+  {
+    "title": "Piece Of My Heart",
+    "artist": "Janis Joplin",
+    "tempo": 94,
+    "key": "Original",
+    "duration": "",
+    "lyrics": ""
+  },
+  {
+    "title": "Proud Mary",
+    "artist": "Creedence Clearwater Revival",
+    "tempo": 118,
+    "key": "E",
+    "duration": "",
+    "lyrics": ""
+  },
+  {
+    "title": "Summertime",
+    "artist": "Janis Joplin",
+    "tempo": 54,
+    "key": "Original",
+    "duration": "",
+    "lyrics": ""
+  },
+  {
+    "title": "Break on Through",
+    "artist": "The Doors",
+    "tempo": 90,
+    "key": "",
+    "duration": "",
+    "lyrics": ""
+  },
+  {
+    "title": "Let's Go Get Stoned",
+    "artist": "Joe Cocker",
+    "tempo": null,
+    "key": "",
+    "duration": "",
+    "lyrics": ""
+  },
+  {
+    "title": "Whole Lotta Love",
+    "artist": "Led Zeppelin",
+    "tempo": 90,
+    "key": "",
+    "duration": "",
+    "lyrics": ""
+  },
+  {
+    "title": "Red House",
+    "artist": "Jimi Hendrix",
+    "tempo": 56,
+    "key": "Original",
+    "duration": "",
+    "lyrics": ""
+  }
+]

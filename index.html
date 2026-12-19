@@ -54,6 +54,50 @@
     --overlay: rgba(247, 241, 232, 0.94);
     --btn-on-accent: #fff8ec;
   }
+  body.theme-woodstock {
+    --bg: #142016;
+    --bg-alt: #1c2c20;
+    --card: rgba(22, 36, 26, 0.94);
+    --text: #f6f1df;
+    --muted: #d5e0b4;
+    --accent: #6b3f8f;
+    --accent2: #e4d38a;
+    --danger: #e07a6a;
+    --border: #4d6a45;
+    --surface: #101a12;
+    --topbar: rgba(16, 28, 18, 0.86);
+    --reader-bg: #0d160f;
+    --reader-top: rgba(13, 22, 15, 0.94);
+    --reader-controls: #16241a;
+    --reader-active: #ffffff;
+    --setlist-scrim-top: rgba(12, 22, 14, 0.82);
+    --setlist-scrim-bot: rgba(12, 22, 14, 0.92);
+    --overlay: rgba(8, 14, 10, 0.88);
+    --btn-on-accent: #f7f1df;
+    --banner: url("woodstock-banner.jpg");
+  }
+  body.light.theme-woodstock {
+    --bg: #f4f0df;
+    --bg-alt: #e7e1c8;
+    --card: #fffdf4;
+    --text: #1a2416;
+    --muted: #3d4a32;
+    --accent: #5a3478;
+    --accent2: #5c4a12;
+    --danger: #9b1c1c;
+    --border: #8a9a72;
+    --surface: #ebe4cc;
+    --topbar: rgba(244, 240, 223, 0.97);
+    --reader-bg: #fffdf6;
+    --reader-top: rgba(244, 240, 223, 0.98);
+    --reader-controls: #ebe4cc;
+    --reader-active: #1a2416;
+    --setlist-scrim-top: rgba(244, 240, 223, 0.88);
+    --setlist-scrim-bot: rgba(244, 240, 223, 0.94);
+    --overlay: rgba(244, 240, 223, 0.94);
+    --btn-on-accent: #fff8ec;
+    --banner: url("woodstock-banner.jpg");
+  }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body {
     margin: 0; padding: 0; height: 100%;
@@ -1099,7 +1143,7 @@ const TOKEN_KEY = "showLyricsReaderGithubToken";
 const ACTIVE_SET_KEY = "showLyricsReaderActiveSet";
 const GH_REPO = "EitanYarimi/show-lyrics-reader";
 /* Bump APP_VERSION on each release (shown small on the home screen). */
-const APP_VERSION = "1.0.44";
+const APP_VERSION = "1.0.45";
 
 function loadSongs() {
   let stored = null;
@@ -1371,6 +1415,7 @@ function saveSettings() {
 let songs = loadSongs();
 let extras = loadExtras();
 let listView = "gig";
+let setsCatalog = [];
 let settings = loadSettings();
 let currentIndex = 0;
 let editingIndex = null;
@@ -1386,6 +1431,20 @@ function applyTheme() {
   document.body.classList.toggle("light", light);
   const btn = document.getElementById("theme-btn");
   if (btn) btn.textContent = light ? "Dark" : "Light";
+}
+function applySetTheme(theme) {
+  const woodstock = theme === "woodstock";
+  document.body.classList.toggle("theme-woodstock", woodstock);
+  document.documentElement.style.setProperty(
+    "--banner",
+    woodstock ? 'url("woodstock-banner.jpg")' : 'url("banner.jpg")'
+  );
+}
+function themeForActiveSet() {
+  if (activeSet && activeSet.theme) return activeSet.theme;
+  const url = activeSet && (activeSet.url || "");
+  const match = setsCatalog.find((set) => set.url === url || set.name === (activeSet && activeSet.name));
+  return (match && match.theme) || "";
 }
 function toggleTheme() {
   settings.theme = settings.theme === "light" ? "dark" : "light";
@@ -1548,12 +1607,12 @@ function gigInsightsHtml(list) {
     if (a.artist && sameText(a.artist, b.artist)) {
       notes.push((a.title || "Song " + (i + 1)) + " and " + (b.title || "song " + (i + 2)) + " are both " + a.artist + ".");
     }
-    if (a.key && b.key && sameText(a.key, b.key)) {
+    if (a.key && b.key && sameText(a.key, b.key) && !sameText(a.key, "Original")) {
       notes.push((a.title || "Song " + (i + 1)) + " and " + (b.title || "song " + (i + 2)) + " are both in " + a.key + ".");
     }
     const ta = songTempo(a);
     const tb = songTempo(b);
-    if (ta && tb && ta <= 105 && tb <= 105) {
+    if (ta && tb && ta <= 80 && tb <= 80) {
       notes.push((a.title || "Song " + (i + 1)) + " and " + (b.title || "song " + (i + 2)) + " are two slower songs in a row.");
     }
   }
@@ -1575,7 +1634,7 @@ function gigInsightsHtml(list) {
     </div>
     <div class="insights-details">
       <ul>${notes.map((note) => `<li>${escapeHtml(note)}</li>`).join("")}</ul>
-      <p class="insights-note">Listed time does not include the drum bit, talking, or gaps between songs.</p>
+      <p class="insights-note">${midnight >= 0 ? "Listed time does not include the drum bit, talking, or gaps between songs." : "Listed time does not include talking or gaps between songs."}</p>
     </div>
   `;
 }
@@ -1930,6 +1989,8 @@ async function fetchRepoOrUrlJson(path, url) {
 async function loadExtrasForActiveSet() {
   const path = ensureActiveSetPath();
   const extrasPath = extrasPathFromSetPath(path);
+  extras = [];
+  localStorage.setItem(EXTRAS_KEY, JSON.stringify(extras));
   if (!extrasPath && !(activeSet && activeSet.url)) return;
   try {
     const extrasUrl = extrasPath ? ("./" + extrasPath) : null;
@@ -1996,6 +2057,7 @@ function showHome() {
   screen.classList.remove("list-empty");
   document.getElementById("show-title").textContent = "GigList";
   document.getElementById("show-sub").textContent = "Choose a set";
+  applySetTheme("");
   showScreen("setlist");
 }
 function showSetView(name) {
@@ -2006,6 +2068,7 @@ function showSetView(name) {
   screen.classList.add("view-set");
   screen.classList.remove("view-extras");
   if (name) document.getElementById("show-title").textContent = name;
+  applySetTheme(themeForActiveSet());
   renderSetlist();
   showScreen("setlist");
 }
@@ -2020,10 +2083,17 @@ async function loadJsonFromUrl(url, name) {
     const text = await fetchRepoOrUrlJson(path, url);
     if (text == null) throw new Error("missing set");
     if (applySongsJson(text)) {
-      activeSet = { name: name || "", url: url, path: path };
+      const meta = setsCatalog.find((set) => set.url === url || set.name === name) || {};
+      activeSet = {
+        name: name || meta.name || "",
+        url: url,
+        path: path,
+        theme: meta.theme || "",
+        image: meta.image || "",
+      };
       localStorage.setItem(ACTIVE_SET_KEY, JSON.stringify(activeSet));
       await loadExtrasForActiveSet();
-      showSetView(name);
+      showSetView(name || meta.name || "");
     }
   } catch (e) {
     alert("Couldn't load that link. It must be a public HTTPS JSON file.");
@@ -2075,6 +2145,7 @@ async function loadSetsCatalog() {
     if (!res.ok) throw new Error("HTTP " + res.status);
     const catalog = await res.json();
     const sets = Array.isArray(catalog) ? catalog : (catalog.sets || []);
+    setsCatalog = sets;
     if (picks) renderSetRows(picks, sets);
   } catch (e) {
     if (picks) picks.innerHTML = "<div class='hint'>Couldn't load sets.</div>";
