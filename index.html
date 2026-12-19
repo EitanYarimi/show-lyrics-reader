@@ -124,6 +124,37 @@
   #screen-setlist:not(.editing) .song-row .actions {
     display: none;
   }
+  #screen-setlist.view-home #list-switch-btn { display: none; }
+  #screen-setlist.view-extras #list-switch-btn {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--btn-on-accent);
+  }
+  .song-row .add-to-gig {
+    flex-shrink: 0;
+    background: var(--accent);
+    border: 1px solid var(--accent);
+    color: var(--btn-on-accent);
+    border-radius: 4px;
+    padding: 8px 10px;
+    min-height: 40px;
+    font-size: 13px;
+    font-weight: 700;
+    font-family: var(--display);
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+  .song-row .add-to-gig:active { opacity: 0.85; }
+  #setlist-empty {
+    display: none;
+    padding: 28px 16px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 16px;
+    line-height: 1.45;
+  }
+  #screen-setlist.view-set.list-empty #setlist-empty { display: block; }
 
   /* ---------- Setlist screen ---------- */
   #screen-setlist.view-home {
@@ -389,6 +420,12 @@
 
   /* ---------- Reader screen ---------- */
   #reader-topbar { background: var(--reader-top); }
+  #reader-reset-btn {
+    margin-right: 8px;
+    min-height: 40px;
+    padding: 8px 12px;
+    flex-shrink: 0;
+  }
   #reader-scroll {
     flex: 1; overflow-y: auto; padding: 45vh 22px 55vh;
     scroll-behavior: auto;
@@ -410,6 +447,17 @@
     color: var(--accent);
     text-shadow: 0 0 14px color-mix(in srgb, var(--accent) 45%, transparent);
     transition: color 0.15s ease, text-shadow 0.15s ease;
+  }
+  #reader-scroll .lyric-line.hold-line {
+    color: var(--accent2);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  #reader-scroll .lyric-line.current {
+    color: var(--accent2);
+  }
+  #reader-scroll.holding .lyric-line.hold-line.current {
+    color: var(--accent);
   }
   #reader-scroll .empty-hint {
     color: var(--muted); font-size: 18px; text-align: center; margin-top: 20vh; padding: 0 20px; line-height: 1.6;
@@ -712,6 +760,7 @@
         <div class="sub" id="show-sub">Choose a set</div>
       </div>
       <div class="topbar-actions">
+        <button type="button" class="topbar-text-btn" id="list-switch-btn" onclick="toggleExtraSongs()" title="Show extra songs">More</button>
         <button type="button" class="topbar-text-btn" id="setlist-edit-btn" onclick="toggleSetlistEdit()" title="Edit setlist">Edit</button>
         <button type="button" class="icon-btn" id="add-song-btn" onclick="addSong()" title="Add song">+</button>
       </div>
@@ -729,6 +778,7 @@
     <div id="home-label">Choose a set</div>
     <div id="set-picks"></div>
     <div id="setlist-items"></div>
+    <div id="setlist-empty">No extra songs yet. Tap Edit, then + to add songs you might play.</div>
     <div id="app-version"></div>
     <div class="bottom-bar">
       <div class="bottom-actions bar-home">
@@ -772,7 +822,7 @@
         <label>Listen for first line</label>
         <label class="toggle-row">
           <input id="listen-first-line" type="checkbox" onchange="toggleListenFirstLine(this.checked)">
-          <span>Listen right away. When the first lyric line is heard, highlight it and start scrolling. Tap play for a 3s manual start. Off = normal 10s autoplay.</span>
+          <span>After you tap play, listen for the first lyric line, then start scrolling. Off = play starts scrolling immediately.</span>
         </label>
       </div>
       <div class="bottom-actions" style="padding:0 0 16px;">
@@ -813,7 +863,7 @@
       <div class="field">
         <label>Lyrics</label>
         <textarea id="edit-lyrics" placeholder="Paste the lyrics for this song here. Leave a blank line between verses/choruses."></textarea>
-        <div class="hint">Save writes title, artist, tempo, key, duration, lyrics, and set order to this device and to the set JSON on GitHub (when a token is saved).</div>
+        <div class="hint">Save writes title, artist, tempo, key, duration, lyrics, and list order to this device and to GitHub (when a token is saved). Extra songs stay off the gig list until you tap Add.</div>
       </div>
     </div>
     <div class="bottom-actions">
@@ -823,9 +873,10 @@
   </section>
 
   <!-- ================= READER SCREEN ================= -->
-  <section id="screen-reader" class="screen" style="position:relative;">
+  <section id="screen-reader" class="screen" style="position:relative;" onclick="onReaderTap(event)">
     <div class="topbar" id="reader-topbar">
       <button class="icon-btn" onclick="stopAndLeaveReader()">&larr;</button>
+      <button type="button" class="topbar-text-btn" id="reader-reset-btn" onclick="resetReaderSong()" title="Reset song to the start">Reset</button>
       <div id="song-header" style="flex:1;">
         <div class="title-line">
           <div class="t" id="reader-title">Song</div>
@@ -853,7 +904,7 @@
       <div class="announce-title" id="announce-title"></div>
       <div class="announce-artist" id="announce-artist"></div>
     </div>
-    <div id="reader-scroll" onclick="onReaderTap(event)"></div>
+    <div id="reader-scroll"></div>
     <div id="reader-controls">
       <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
       <div class="controls-row">
@@ -899,12 +950,13 @@ const DEFAULT_SONGS = [
 ].map(s => ({ ...s, duration: "", lyrics: "" }));
 
 const STORAGE_KEY = "showLyricsReaderData_v1";
+const EXTRAS_KEY = "showLyricsReaderExtras_v1";
 const SETTINGS_KEY = "showLyricsReaderSettings_v1";
 const TOKEN_KEY = "showLyricsReaderGithubToken";
 const ACTIVE_SET_KEY = "showLyricsReaderActiveSet";
 const GH_REPO = "EitanYarimi/show-lyrics-reader";
 /* Bump APP_VERSION on each release (shown small on the home screen). */
-const APP_VERSION = "1.0.32";
+const APP_VERSION = "1.0.41";
 
 function loadSongs() {
   let stored = null;
@@ -925,10 +977,49 @@ function loadSongs() {
     return song;
   });
 }
+function loadExtras() {
+  try {
+    const raw = localStorage.getItem(EXTRAS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch (e) {}
+  return [];
+}
+function extrasPathFromSetPath(path) {
+  if (!path) return null;
+  if (/\.json$/i.test(path)) return path.replace(/\.json$/i, ".extras.json");
+  return path + ".extras.json";
+}
+function songKey(song) {
+  return String((song && song.title) || "").toLowerCase().trim();
+}
+function parseSongListPayload(data) {
+  if (Array.isArray(data)) return { songs: data, extras: null };
+  if (data && Array.isArray(data.songs)) {
+    return {
+      songs: data.songs,
+      extras: Array.isArray(data.extras) ? data.extras : [],
+    };
+  }
+  return null;
+}
 function saveSongs(syncRemote) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(songs));
+  localStorage.setItem(EXTRAS_KEY, JSON.stringify(extras));
   if (syncRemote) return persistActiveSet();
   return Promise.resolve(true);
+}
+function activeList() {
+  return listView === "extras" ? extras : songs;
+}
+function setActiveList(next) {
+  if (listView === "extras") extras = next;
+  else songs = next;
+}
+function currentSong() {
+  return activeList()[currentIndex] || {};
 }
 
 function setSaveStatus(text, kind) {
@@ -1002,7 +1093,7 @@ function saveGithubToken() {
   document.getElementById("token-status").textContent =
     "Token saved. Song edits, order, and details will sync to the set JSON on GitHub.";
   // If a set is already open, push current list now.
-  if (activeSet && songs && songs.length) persistActiveSet();
+  if (activeSet && ((songs && songs.length) || (extras && extras.length))) persistActiveSet();
 }
 
 function fillGithubTokenField() {
@@ -1024,6 +1115,57 @@ function toggleListenFirstLine(on) {
   saveSettings();
 }
 
+async function persistRepoJson(path, data, message, retries) {
+  const token = localStorage.getItem(TOKEN_KEY) || "";
+  const api = "https://api.github.com/repos/" + GH_REPO + "/contents/" + path;
+  const headers = {
+    Accept: "application/vnd.github+json",
+    Authorization: "Bearer " + token,
+  };
+  const current = await fetch(api, { headers, cache: "no-store" });
+  if (current.status === 401 || current.status === 403) {
+    const err = new Error("auth");
+    err.code = "auth";
+    throw err;
+  }
+  let sha = null;
+  if (current.ok) {
+    const meta = await current.json();
+    sha = meta.sha;
+  } else if (current.status !== 404) {
+    throw new Error("read " + current.status);
+  }
+  const payload = JSON.stringify(data, null, 2);
+  const body = {
+    message: message,
+    content: toBase64(payload),
+    branch: "main",
+  };
+  if (sha) body.sha = sha;
+  const put = await fetch(api, {
+    method: "PUT",
+    headers: Object.assign({ "Content-Type": "application/json" }, headers),
+    body: JSON.stringify(body),
+  });
+  if (put.status === 409 && (retries == null || retries > 0)) {
+    return persistRepoJson(path, data, message, retries == null ? 1 : retries - 1);
+  }
+  if (put.status === 401 || put.status === 403) {
+    const err = new Error("auth");
+    err.code = "auth";
+    throw err;
+  }
+  if (!put.ok) {
+    let detail = String(put.status);
+    try {
+      const errJson = await put.json();
+      if (errJson && errJson.message) detail = errJson.message;
+    } catch (e) {}
+    throw new Error(detail);
+  }
+  return true;
+}
+
 async function persistActiveSet(retries) {
   const path = ensureActiveSetPath();
   const token = localStorage.getItem(TOKEN_KEY) || "";
@@ -1037,48 +1179,28 @@ async function persistActiveSet(retries) {
   }
   setSaveStatus("Saving to GitHub…", "pending");
   try {
-    const api = "https://api.github.com/repos/" + GH_REPO + "/contents/" + path;
-    const headers = {
-      Accept: "application/vnd.github+json",
-      Authorization: "Bearer " + token,
-    };
-    const current = await fetch(api, { headers, cache: "no-store" });
-    if (current.status === 401 || current.status === 403) {
-      setSaveStatus("GitHub auth failed — check token has repo access", "err");
-      return false;
-    }
-    if (!current.ok) throw new Error("read " + current.status);
-    const meta = await current.json();
-    const payload = JSON.stringify(songs, null, 2);
-    const body = JSON.stringify({
-      message: "Update " + path + " from GigList (order + song details)",
-      content: toBase64(payload),
-      sha: meta.sha,
-      branch: "main",
-    });
-    const put = await fetch(api, {
-      method: "PUT",
-      headers: Object.assign({ "Content-Type": "application/json" }, headers),
-      body: body,
-    });
-    if (put.status === 409 && (retries == null || retries > 0)) {
-      return persistActiveSet(retries == null ? 1 : retries - 1);
-    }
-    if (put.status === 401 || put.status === 403) {
-      setSaveStatus("GitHub auth failed — check token has repo access", "err");
-      return false;
-    }
-    if (!put.ok) {
-      let detail = String(put.status);
-      try {
-        const err = await put.json();
-        if (err && err.message) detail = err.message;
-      } catch (e) {}
-      throw new Error(detail);
+    await persistRepoJson(
+      path,
+      songs,
+      "Update " + path + " from GigList (order + song details)",
+      retries
+    );
+    const extrasPath = extrasPathFromSetPath(path);
+    if (extrasPath) {
+      await persistRepoJson(
+        extrasPath,
+        extras,
+        "Update " + extrasPath + " from GigList (extra songs)",
+        retries
+      );
     }
     setSaveStatus("Saved to GitHub successfully", "ok");
     return true;
   } catch (e) {
+    if (e && e.code === "auth") {
+      setSaveStatus("GitHub auth failed — check token has repo access", "err");
+      return false;
+    }
     setSaveStatus(
       "Saved on this device — GitHub sync failed" + (e && e.message ? ": " + e.message : ""),
       "err"
@@ -1104,6 +1226,8 @@ function saveSettings() {
 }
 
 let songs = loadSongs();
+let extras = loadExtras();
+let listView = "gig";
 let settings = loadSettings();
 let currentIndex = 0;
 let editingIndex = null;
@@ -1165,20 +1289,45 @@ function toggleSetlistEdit() {
   if (wasEditing) saveSongs(true);
 }
 
+function updateListSwitchButton() {
+  const btn = document.getElementById("list-switch-btn");
+  if (!btn) return;
+  const extrasView = listView === "extras";
+  btn.textContent = extrasView ? "Gig" : "More";
+  btn.title = extrasView ? "Back to gig list" : "Show extra songs";
+}
+
+function toggleExtraSongs() {
+  listView = listView === "extras" ? "gig" : "extras";
+  const screen = document.getElementById("screen-setlist");
+  if (screen) screen.classList.toggle("view-extras", listView === "extras");
+  updateListSwitchButton();
+  renderSetlist();
+}
+
 function renderSetlist() {
   const container = document.getElementById("setlist-items");
+  const screen = document.getElementById("screen-setlist");
+  const list = activeList();
+  const extrasView = listView === "extras";
   container.innerHTML = "";
-  if (document.getElementById("screen-setlist").classList.contains("view-set")) {
+  if (screen) {
+    screen.classList.toggle("view-extras", extrasView);
+    screen.classList.toggle("list-empty", extrasView && list.length === 0);
+  }
+  updateListSwitchButton();
+  if (screen && screen.classList.contains("view-set")) {
     const sub = document.getElementById("show-sub");
     if (sub) {
       const t = sub.textContent || "";
       // Don't clobber an in-progress / recent GitHub sync status.
       if (!/Saving|Saved to GitHub|GitHub|device only|auth failed|sync failed/i.test(t)) {
-        sub.textContent = songs.length + " song" + (songs.length === 1 ? "" : "s");
+        const count = list.length + " song" + (list.length === 1 ? "" : "s");
+        sub.textContent = extrasView ? ("Extra songs · " + count) : count;
       }
     }
   }
-  songs.forEach((song, i) => {
+  list.forEach((song, i) => {
     const row = document.createElement("div");
     row.className = "song-row";
     row.dataset.origIndex = String(i);
@@ -1191,7 +1340,9 @@ function renderSetlist() {
         ${song.tempo ? `<div class="tempo-badge">${song.tempo} BPM</div>` : ""}
         ${song.key ? `<div class="tempo-badge">${escapeHtml(song.key)}</div>` : ""}
       </div>
+      ${extrasView ? `<button type="button" class="add-to-gig" data-add-gig="${i}">Add</button>` : ""}
       <div class="actions">
+        ${extrasView ? "" : `<button type="button" class="mini-btn" data-to-extras="${i}" title="Move to extra songs">Off</button>`}
         <button type="button" class="mini-btn" data-edit="${i}">&#9998;</button>
       </div>
     `;
@@ -1201,6 +1352,21 @@ function renderSetlist() {
       if (!setlistEditMode) return;
       openEdit(i);
     });
+    const offBtn = row.querySelector("[data-to-extras]");
+    if (offBtn) {
+      offBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (!setlistEditMode) return;
+        moveGigSongToExtras(i);
+      });
+    }
+    const addBtn = row.querySelector("[data-add-gig]");
+    if (addBtn) {
+      addBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        moveExtraSongToGig(i);
+      });
+    }
     row.querySelector(".drag-handle").addEventListener("pointerdown", onSongDragStart);
     container.appendChild(row);
   });
@@ -1296,17 +1462,18 @@ function onSongDragEnd(e) {
     placeholder.remove();
   }
 
+  const list = activeList();
   const ordered = [...container.querySelectorAll(".song-row")]
     .filter((el) => !el.classList.contains("drag-placeholder"))
-    .map((el) => songs[Number(el.dataset.origIndex)])
+    .map((el) => list[Number(el.dataset.origIndex)])
     .filter(Boolean);
 
   songDrag = null;
 
-  if (ordered.length === songs.length) {
-    const changed = ordered.some((s, i) => s !== songs[i]);
+  if (ordered.length === list.length) {
+    const changed = ordered.some((s, i) => s !== list[i]);
     if (changed) {
-      songs = ordered;
+      setActiveList(ordered);
       saveSongs(true);
     }
   }
@@ -1315,17 +1482,39 @@ function onSongDragEnd(e) {
 
 function moveSong(i, dir) {
   if (!setlistEditMode) return;
+  const list = activeList();
   const j = i + dir;
-  if (j < 0 || j >= songs.length) return;
-  [songs[i], songs[j]] = [songs[j], songs[i]];
+  if (j < 0 || j >= list.length) return;
+  [list[i], list[j]] = [list[j], list[i]];
   saveSongs(true);
   renderSetlist();
 }
 function addSong() {
   if (!setlistEditMode) return;
-  songs.push({ title: "New Song", artist: "", tempo: null, key: "", duration: "", lyrics: "" });
+  const list = activeList();
+  list.push({ title: "New Song", artist: "", tempo: null, key: "", duration: "", lyrics: "" });
   saveSongs(true);
-  openEdit(songs.length - 1);
+  openEdit(list.length - 1);
+}
+function moveExtraSongToGig(i) {
+  const song = extras[i];
+  if (!song) return;
+  const key = songKey(song);
+  const already = key && songs.some((s) => songKey(s) === key);
+  extras.splice(i, 1);
+  if (!already) songs.push(song);
+  saveSongs(true);
+  renderSetlist();
+  setSaveStatus(already ? "Already on the gig list" : "Added to gig list", already ? "local" : "ok");
+}
+function moveGigSongToExtras(i) {
+  const song = songs[i];
+  if (!song) return;
+  songs.splice(i, 1);
+  extras.push(song);
+  saveSongs(true);
+  renderSetlist();
+  setSaveStatus("Moved to extra songs", "ok");
 }
 function escapeHtml(str) {
   const d = document.createElement("div");
@@ -1338,7 +1527,7 @@ function escapeHtml(str) {
    ============================================================ */
 function openEdit(i) {
   editingIndex = i;
-  const s = songs[i];
+  const s = activeList()[i];
   document.getElementById("edit-title").value = s.title || "";
   document.getElementById("edit-artist").value = s.artist || "";
   document.getElementById("edit-tempo").value = s.tempo || "";
@@ -1356,7 +1545,7 @@ function openEditFromReader() {
 async function saveSong() {
   if (editingIndex === null) return;
   const tempoVal = document.getElementById("edit-tempo").value.trim();
-  songs[editingIndex] = {
+  activeList()[editingIndex] = {
     title: document.getElementById("edit-title").value.trim() || "Untitled",
     artist: document.getElementById("edit-artist").value.trim(),
     tempo: tempoVal ? parseInt(tempoVal, 10) : null,
@@ -1371,8 +1560,8 @@ async function saveSong() {
 }
 async function deleteSong() {
   if (editingIndex === null) return;
-  if (!confirm("Delete this song from the set list?")) return;
-  songs.splice(editingIndex, 1);
+  if (!confirm(listView === "extras" ? "Delete this extra song?" : "Delete this song from the set list?")) return;
+  activeList().splice(editingIndex, 1);
   await saveSongs(true);
   renderSetlist();
   showScreen("setlist");
@@ -1382,7 +1571,7 @@ async function deleteSong() {
    EXPORT / IMPORT
    ============================================================ */
 function exportData() {
-  const blob = new Blob([JSON.stringify(songs, null, 2)], { type: "application/json" });
+  const blob = new Blob([JSON.stringify({ songs: songs, extras: extras }, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -1409,12 +1598,13 @@ function loadBackupFile() {
 
 function applySongsJson(text, successMessage) {
   try {
-    const data = JSON.parse(text);
-    if (!Array.isArray(data)) {
+    const parsed = parseSongListPayload(JSON.parse(text));
+    if (!parsed) {
       alert("That JSON isn't a song list.");
       return false;
     }
-    songs = data;
+    songs = parsed.songs;
+    if (parsed.extras) extras = parsed.extras;
     saveSongs();
     renderSetlist();
     if (successMessage) alert(successMessage);
@@ -1425,6 +1615,48 @@ function applySongsJson(text, successMessage) {
   }
 }
 
+async function fetchRepoOrUrlJson(path, url) {
+  const token = localStorage.getItem(TOKEN_KEY) || "";
+  if (path && token) {
+    const apiRes = await fetch("https://api.github.com/repos/" + GH_REPO + "/contents/" + path, {
+      headers: {
+        Authorization: "Bearer " + token,
+        Accept: "application/vnd.github.raw+json",
+      },
+      cache: "no-store",
+    });
+    if (apiRes.status === 401 || apiRes.status === 403) {
+      const err = new Error("auth");
+      err.code = "auth";
+      throw err;
+    }
+    if (apiRes.ok) return await apiRes.text();
+    if (apiRes.status === 404) return null;
+  }
+  if (!url && !path) return null;
+  const res = await fetch(resolveJsonUrl(url || ("./" + path)), { cache: "no-store" });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error("HTTP " + res.status);
+  return await res.text();
+}
+
+async function loadExtrasForActiveSet() {
+  const path = ensureActiveSetPath();
+  const extrasPath = extrasPathFromSetPath(path);
+  if (!extrasPath && !(activeSet && activeSet.url)) return;
+  try {
+    const extrasUrl = extrasPath ? ("./" + extrasPath) : null;
+    const text = await fetchRepoOrUrlJson(extrasPath, extrasUrl);
+    if (text == null) return;
+    const parsed = JSON.parse(text);
+    if (Array.isArray(parsed)) extras = parsed;
+    else if (parsed && Array.isArray(parsed.extras)) extras = parsed.extras;
+    localStorage.setItem(EXTRAS_KEY, JSON.stringify(extras));
+  } catch (e) {
+    if (e && e.code === "auth") throw e;
+  }
+}
+
 /** Pull the active set's JSON from GitHub (or public URL) onto this device. */
 async function syncFromGithub() {
   if (!activeSet || !(activeSet.url || activeSet.path)) {
@@ -1432,7 +1664,6 @@ async function syncFromGithub() {
     return false;
   }
   const path = ensureActiveSetPath();
-  const token = localStorage.getItem(TOKEN_KEY) || "";
   const btn = document.getElementById("sync-from-github-btn");
   if (btn) {
     btn.disabled = true;
@@ -1440,34 +1671,21 @@ async function syncFromGithub() {
   }
   setSaveStatus("Pulling from GitHub…", "pending");
   try {
-    let text = null;
-    if (path && token) {
-      const apiRes = await fetch("https://api.github.com/repos/" + GH_REPO + "/contents/" + path, {
-        headers: {
-          Authorization: "Bearer " + token,
-          Accept: "application/vnd.github.raw+json",
-        },
-        cache: "no-store",
-      });
-      if (apiRes.status === 401 || apiRes.status === 403) {
-        setSaveStatus("GitHub auth failed — check token has repo access", "err");
-        return false;
-      }
-      if (apiRes.ok) text = await apiRes.text();
-    }
-    if (text == null) {
-      const url = activeSet.url || ("./" + path);
-      const res = await fetch(resolveJsonUrl(url), { cache: "no-store" });
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      text = await res.text();
-    }
-    if (!applySongsJson(text)) {
+    const url = activeSet.url || (path ? ("./" + path) : "");
+    const text = await fetchRepoOrUrlJson(path, url);
+    if (text == null || !applySongsJson(text)) {
       setSaveStatus("Couldn't read set JSON from GitHub", "err");
       return false;
     }
+    await loadExtrasForActiveSet();
+    renderSetlist();
     setSaveStatus("Synced from GitHub successfully", "ok");
     return true;
   } catch (e) {
+    if (e && e.code === "auth") {
+      setSaveStatus("GitHub auth failed — check token has repo access", "err");
+      return false;
+    }
     setSaveStatus(
       "Sync from GitHub failed" + (e && e.message ? ": " + e.message : ""),
       "err"
@@ -1483,18 +1701,23 @@ async function syncFromGithub() {
 
 function showHome() {
   setSetlistEditMode(false);
+  listView = "gig";
   const screen = document.getElementById("screen-setlist");
   screen.classList.add("view-home");
   screen.classList.remove("view-set");
+  screen.classList.remove("view-extras");
+  screen.classList.remove("list-empty");
   document.getElementById("show-title").textContent = "GigList";
   document.getElementById("show-sub").textContent = "Choose a set";
   showScreen("setlist");
 }
 function showSetView(name) {
   setSetlistEditMode(false);
+  listView = "gig";
   const screen = document.getElementById("screen-setlist");
   screen.classList.remove("view-home");
   screen.classList.add("view-set");
+  screen.classList.remove("view-extras");
   if (name) document.getElementById("show-title").textContent = name;
   renderSetlist();
   showScreen("setlist");
@@ -1507,23 +1730,12 @@ function resolveJsonUrl(url) {
 async function loadJsonFromUrl(url, name) {
   try {
     const path = repoPathFromUrl(url);
-    const token = localStorage.getItem(TOKEN_KEY) || "";
-    let text = null;
-    if (path && token) {
-      const apiRes = await fetch("https://api.github.com/repos/" + GH_REPO + "/contents/" + path, {
-        headers: { Authorization: "Bearer " + token, Accept: "application/vnd.github.raw+json" },
-        cache: "no-store",
-      });
-      if (apiRes.ok) text = await apiRes.text();
-    }
-    if (text == null) {
-      const res = await fetch(resolveJsonUrl(url), { cache: "no-store" });
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      text = await res.text();
-    }
+    const text = await fetchRepoOrUrlJson(path, url);
+    if (text == null) throw new Error("missing set");
     if (applySongsJson(text)) {
       activeSet = { name: name || "", url: url, path: path };
       localStorage.setItem(ACTIVE_SET_KEY, JSON.stringify(activeSet));
+      await loadExtrasForActiveSet();
       showSetView(name);
     }
   } catch (e) {
@@ -1594,10 +1806,13 @@ function openSharedSets() {
 let scrollAnim = null;
 let isPlaying = false;
 let speedMultiplier = 1.0;
+let readerStartFontSize = 42;
+let readerStartSpeed = 1.0;
 let lastTs = null;
 let userHoldingScroll = false;
 let scrollPos = 0;
 let activeScrollPxPerSec = 0;
+let soloHoldActive = false;
 
 function parseDurationToSeconds(str) {
   if (str == null || str === "") return null;
@@ -1654,8 +1869,44 @@ function scrollSpeedPxPerSec(song, scrollEl) {
 
 function openReader(i) {
   currentIndex = i;
-  loadReaderSong({ autoPlayDelay: 10 });
+  loadReaderSong({ autoPlayDelay: 0 });
   showScreen("reader");
+}
+function captureReaderStartSettings() {
+  readerStartFontSize = settings.fontSize || 42;
+  readerStartSpeed = 1.0;
+}
+function restoreReaderStartSettings() {
+  settings.fontSize = readerStartFontSize || 42;
+  saveSettings();
+  applyFont();
+  speedMultiplier = readerStartSpeed || 1.0;
+  const label = document.getElementById("speed-label");
+  if (label) label.textContent = speedMultiplier.toFixed(1) + "x";
+}
+function resetReaderSong() {
+  cancelSongCountdown();
+  cancelIntroCountdown();
+  disarmSongStart();
+  stopScrolling();
+  stopMetronome();
+  hideAnnounceBar();
+  clearPlayCountdownLook();
+  soloHoldActive = false;
+  const scrollEl = document.getElementById("reader-scroll");
+  if (scrollEl) {
+    scrollEl.classList.remove("holding");
+    scrollEl.querySelectorAll(".lyric-line.hold-line").forEach((el) => {
+      delete el.dataset.released;
+    });
+    scrollEl.querySelectorAll(".lyric-line.current, .lyric-line.heard").forEach((el) => {
+      el.classList.remove("current");
+      el.classList.remove("heard");
+    });
+  }
+  restoreReaderStartSettings();
+  resetReaderScrollToTop();
+  setPlayIcon(false);
 }
 function resetReaderScrollToTop() {
   const scrollEl = document.getElementById("reader-scroll");
@@ -1674,12 +1925,14 @@ function resetReaderScrollToTop() {
   });
 }
 function loadReaderSong(opts) {
-  const autoPlayDelay = opts && opts.autoPlayDelay != null ? opts.autoPlayDelay : 10;
+  const autoPlayDelay = opts && opts.autoPlayDelay != null ? opts.autoPlayDelay : 0;
+  captureReaderStartSettings();
   cancelSongCountdown();
   cancelIntroCountdown();
   disarmSongStart();
   stopScrolling();
-  const s = songs[currentIndex] || {};
+  soloHoldActive = false;
+  const s = currentSong();
   document.getElementById("reader-title").textContent = s.title || "Untitled";
   document.getElementById("reader-artist").textContent = s.artist || "";
   updateSongMetaBadges(s);
@@ -1689,11 +1942,17 @@ function loadReaderSong(opts) {
     const lines = String(s.lyrics).replace(/\r\n/g, "\n").split("\n");
     let markedFirst = false;
     scrollEl.innerHTML = `<div class="lyrics">${lines.map((line) => {
+      if (isSectionMarker(line)) return "";
       const isBlank = !line.trim();
+      const isHold = isHoldMarker(line);
       const isRealLyric = !isBlank && !!stripLyricBracketTags(line);
       const isFirst = isRealLyric && !markedFirst;
       if (isFirst) markedFirst = true;
-      const cls = isFirst ? "lyric-line first-line" : "lyric-line";
+      const cls = [
+        "lyric-line",
+        isFirst ? "first-line" : "",
+        isHold ? "hold-line" : "",
+      ].filter(Boolean).join(" ");
       return `<div class="${cls}">${isBlank ? "&nbsp;" : escapeHtml(line)}</div>`;
     }).join("")}</div>`;
   } else {
@@ -1745,7 +2004,7 @@ function updateSongMetaBadges(song) {
 }
 function startMetronome(tempo) {
   stopMetronome();
-  const song = songs[currentIndex] || {};
+  const song = currentSong();
   updateSongMetaBadges(song);
   const playBtn = document.getElementById("play-btn");
   if (!tempo || !playBtn || playBtn.classList.contains("counting")) return;
@@ -1778,8 +2037,8 @@ function showAnnounceBar(label, song, opts) {
   const header = document.getElementById("song-header");
   // Keep the normal title visible while listening so lyrics aren't covered by a big banner.
   if (header) header.style.visibility = listening ? "" : "hidden";
-  // Banner sits above the lyrics pane — always pin scroll so first lines aren't under it.
-  resetReaderScrollToTop();
+  // Banner sits above the lyrics pane — pin to the start only before playback.
+  if (!isPlaying && scrollPos <= 1) resetReaderScrollToTop();
 }
 function hideAnnounceBar() {
   const bar = document.getElementById("announce-bar");
@@ -1824,7 +2083,7 @@ function scheduleAutoPlay(seconds) {
   cancelManualStartCountdown();
   disarmSongStart();
   const scrollEl = document.getElementById("reader-scroll");
-  const song = songs[currentIndex] || {};
+  const song = currentSong();
   if (!scrollEl || !scrollEl.querySelector(".lyrics")) {
     setPlayIcon(false);
     hideAnnounceBar();
@@ -1886,6 +2145,16 @@ function normalizeLyricText(str) {
     .replace(/[^a-z0-9\s']/g, " ")
     .replace(/\s+/g, " ")
     .trim();
+}
+function isHoldMarker(line) {
+  const raw = String(line || "").trim();
+  const tagged = raw.match(/^\[([^\]]+)\]$/);
+  if (!tagged) return false;
+  return /\b(solo|solos|instrumental|break)\b/i.test(tagged[1]);
+}
+function isSectionMarker(line) {
+  const raw = String(line || "").trim();
+  return /^\[[^\]]+\]$/.test(raw) && !isHoldMarker(raw);
 }
 function stripLyricBracketTags(line) {
   // Remove [Verse], [Chorus], [Intro], etc., including mixed into a lyric line.
@@ -1951,7 +2220,6 @@ function beginPlayback(opts) {
   cancelIntroCountdown();
   hideAnnounceBar();
   clearPlayCountdownLook();
-  resetReaderScrollToTop();
   if (fromMic) {
     highlightFirstLineHeard();
     setTimeout(() => {
@@ -1967,7 +2235,7 @@ function beginPlayback(opts) {
 
 function armSongStart() {
   disarmSongStart();
-  const song = songs[currentIndex] || {};
+  const song = currentSong();
   const scrollEl = document.getElementById("reader-scroll");
   if (!scrollEl || !scrollEl.querySelector(".lyrics")) {
     setPlayIcon(false);
@@ -2040,20 +2308,20 @@ function cancelSongCountdown() {
 }
 
 function goToSong(index) {
-  if (index < 0 || index >= songs.length || index === currentIndex) return;
+  if (index < 0 || index >= activeList().length || index === currentIndex) return;
   cancelSongCountdown();
   cancelIntroCountdown();
   disarmSongStart();
   stopScrolling();
   currentIndex = index;
-  loadReaderSong({ autoPlayDelay: 10 });
+  loadReaderSong({ autoPlayDelay: 0 });
   resetReaderScrollToTop();
 }
 
 function finishSongCountdown() {
   const target = songCountdownTarget;
   cancelSongCountdown();
-  if (target == null || target < 0 || target >= songs.length) return;
+  if (target == null || target < 0 || target >= activeList().length) return;
   goToSong(target);
 }
 
@@ -2075,7 +2343,7 @@ function togglePlay() {
     cancelSongCountdown();
     cancelIntroCountdown();
     disarmSongStart();
-    const current = songs[currentIndex] || {};
+    const current = currentSong();
     document.getElementById("reader-title").textContent = current.title || "Untitled";
     document.getElementById("reader-artist").textContent = current.artist || "";
     updateSongMetaBadges(current);
@@ -2099,7 +2367,9 @@ function togglePlay() {
     startManualStartCountdown(3);
     return;
   }
-  if (isPlaying) { stopScrolling(); } else { beginPlayback(); }
+  if (isPlaying) { stopScrolling(); }
+  else if (settings.listenFirstLine) armSongStart();
+  else beginPlayback();
 }
 function setPlayIcon(playing) {
   const btn = document.getElementById("play-btn");
@@ -2113,9 +2383,10 @@ function startScrolling() {
   cancelIntroCountdown();
   disarmSongStart();
   hideAnnounceBar();
-  resetReaderScrollToTop();
+  releaseSoloHold();
   isPlaying = true;
   userHoldingScroll = false;
+  scrollEl.classList.remove("holding");
   const btn = document.getElementById("play-btn");
   if (btn) {
     btn.classList.remove("counting");
@@ -2123,9 +2394,8 @@ function startScrolling() {
   }
   setPlayIcon(true);
   lastTs = null;
-  scrollPos = 0;
-  scrollEl.scrollTop = 0;
-  const song = songs[currentIndex] || {};
+  scrollPos = scrollEl.scrollTop;
+  const song = currentSong();
   // Lock base speed after layout (duration when set; BPM fallback otherwise).
   activeScrollPxPerSec = scrollSpeedPxPerSec(song, scrollEl);
   startMetronome(song.tempo);
@@ -2134,6 +2404,9 @@ function startScrolling() {
 }
 function stopScrolling() {
   isPlaying = false;
+  soloHoldActive = false;
+  const scrollEl = document.getElementById("reader-scroll");
+  if (scrollEl) scrollEl.classList.remove("holding");
   activeScrollPxPerSec = 0;
   const btn = document.getElementById("play-btn");
   if (btn) {
@@ -2159,13 +2432,20 @@ function scrollStep(ts) {
     return;
   }
 
-  const song = songs[currentIndex] || {};
+  const song = currentSong();
   const dt = lastTs == null ? 0 : Math.min(0.05, (ts - lastTs) / 1000);
   lastTs = ts;
 
   const maxScroll = Math.max(0, scrollEl.scrollHeight - scrollEl.clientHeight);
   if (maxScroll <= 0) {
     scrollAnim = requestAnimationFrame(scrollStep);
+    return;
+  }
+
+  updateCurrentLyricLine(scrollEl);
+  const holdEl = pendingHoldLine(scrollEl);
+  if (holdEl) {
+    enterSoloHold(holdEl);
     return;
   }
 
@@ -2180,12 +2460,71 @@ function scrollStep(ts) {
       scrollEl.scrollTop = maxScroll;
       updateProgress();
       stopScrolling();
-      if (currentIndex < songs.length - 1) nextSong();
       return;
     }
   }
 
   scrollAnim = requestAnimationFrame(scrollStep);
+}
+function readingLineOffset(scrollEl) {
+  return scrollEl.clientHeight * 0.42;
+}
+function lineAtReadingPosition(scrollEl) {
+  const y = scrollEl.getBoundingClientRect().top + readingLineOffset(scrollEl);
+  const lines = scrollEl.querySelectorAll(".lyric-line");
+  let best = null;
+  let bestDist = Infinity;
+  lines.forEach((el) => {
+    const r = el.getBoundingClientRect();
+    const mid = (r.top + r.bottom) / 2;
+    const dist = Math.abs(mid - y);
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = el;
+    }
+  });
+  return best;
+}
+function updateCurrentLyricLine(scrollEl) {
+  const current = lineAtReadingPosition(scrollEl);
+  scrollEl.querySelectorAll(".lyric-line.current").forEach((el) => {
+    if (el !== current) el.classList.remove("current");
+  });
+  if (current) current.classList.add("current");
+}
+function pendingHoldLine(scrollEl) {
+  const y = scrollEl.getBoundingClientRect().top + readingLineOffset(scrollEl);
+  const holds = scrollEl.querySelectorAll(".lyric-line.hold-line");
+  for (const el of holds) {
+    if (el.dataset.released === "1") continue;
+    const r = el.getBoundingClientRect();
+    if (r.top <= y + 6) return el;
+  }
+  return null;
+}
+function enterSoloHold(holdEl) {
+  if (!holdEl || soloHoldActive) return;
+  soloHoldActive = true;
+  holdEl.dataset.released = "0";
+  holdEl.classList.add("current");
+  const scrollEl = document.getElementById("reader-scroll");
+  if (scrollEl) scrollEl.classList.add("holding");
+  stopScrolling();
+  soloHoldActive = true;
+  if (scrollEl) scrollEl.classList.add("holding");
+  const song = currentSong();
+  showAnnounceBar("Solo — tap play", song);
+}
+function releaseSoloHold() {
+  const scrollEl = document.getElementById("reader-scroll");
+  if (!scrollEl) return;
+  const y = scrollEl.getBoundingClientRect().top + readingLineOffset(scrollEl);
+  scrollEl.querySelectorAll(".lyric-line.hold-line").forEach((el) => {
+    const r = el.getBoundingClientRect();
+    if (r.top <= y + 12) el.dataset.released = "1";
+  });
+  soloHoldActive = false;
+  scrollEl.classList.remove("holding");
 }
 function updateProgress() {
   const scrollEl = document.getElementById("reader-scroll");
@@ -2204,9 +2543,27 @@ function changeSpeed(delta) {
   const label = document.getElementById("speed-label");
   if (label) label.textContent = speedMultiplier.toFixed(1) + "x";
 }
+let readerTapMoved = false;
+let readerTapX = 0;
+let readerTapY = 0;
 function onReaderTap(e) {
-  /* Keep play running; use the play button to pause. Manual scroll continues from here. */
+  if (e.target.closest("button, a, input, textarea, select, label")) return;
+  if (readerTapMoved) return;
+  if (isPlaying) return;
+  togglePlay();
 }
+
+const readerScreenEl = document.getElementById("screen-reader");
+readerScreenEl.addEventListener("pointerdown", (e) => {
+  readerTapMoved = false;
+  readerTapX = e.clientX;
+  readerTapY = e.clientY;
+});
+readerScreenEl.addEventListener("pointermove", (e) => {
+  if (Math.abs(e.clientX - readerTapX) > 12 || Math.abs(e.clientY - readerTapY) > 12) {
+    readerTapMoved = true;
+  }
+});
 
 const readerScrollEl = document.getElementById("reader-scroll");
 readerScrollEl.addEventListener("scroll", () => {
@@ -2237,22 +2594,6 @@ readerScrollEl.addEventListener("wheel", () => {
   pauseAutoForUserScroll();
   clearTimeout(readerScrollEl._wheelResume);
   readerScrollEl._wheelResume = setTimeout(resumeAutoAfterUserScroll, 180);
-}, { passive: true });
-
-/* Swipe left/right to change songs on the reader */
-let touchStartX = null, touchStartY = null;
-readerScrollEl.addEventListener("touchstart", (e) => {
-  touchStartX = e.touches[0].clientX;
-  touchStartY = e.touches[0].clientY;
-}, { passive: true });
-readerScrollEl.addEventListener("touchend", (e) => {
-  if (touchStartX === null) return;
-  const dx = e.changedTouches[0].clientX - touchStartX;
-  const dy = e.changedTouches[0].clientY - touchStartY;
-  if (Math.abs(dx) > 80 && Math.abs(dx) > Math.abs(dy) * 2) {
-    if (dx < 0) nextSong(); else prevSong();
-  }
-  touchStartX = null; touchStartY = null;
 }, { passive: true });
 
 /* Keyboard / bluetooth pedal support */
