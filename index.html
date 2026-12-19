@@ -168,6 +168,82 @@
   #screen-setlist.view-set #home-label,
   #screen-setlist.view-set .bar-home { display: none; }
   #setlist-items { flex: 1; overflow-y: auto; padding: 10px 12px 24px; }
+  #set-insights {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 14px 14px 12px;
+    margin: 0 0 12px;
+  }
+  #set-insights .insights-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 0 0 8px;
+  }
+  #set-insights .insights-kicker {
+    font-family: var(--display);
+    font-size: 12px;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin: 0;
+  }
+  #set-insights .insights-toggle {
+    background: var(--bg-alt);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 4px;
+    padding: 6px 10px;
+    min-height: 32px;
+    font-family: var(--display);
+    font-size: 12px;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+  #set-insights.collapsed .insights-details { display: none; }
+  #set-insights .insights-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  #set-insights .insights-stat {
+    background: var(--bg-alt);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 8px 10px;
+    min-width: 92px;
+  }
+  #set-insights .insights-stat b {
+    display: block;
+    font-family: var(--display);
+    font-size: 20px;
+    letter-spacing: 0.4px;
+    color: var(--text);
+  }
+  #set-insights .insights-stat span {
+    display: block;
+    margin-top: 2px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  #set-insights ul {
+    margin: 0;
+    padding: 0 0 0 18px;
+    color: var(--text);
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  #set-insights li + li { margin-top: 6px; }
+  #set-insights .insights-note {
+    margin: 10px 0 0;
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.4;
+  }
   #screen-setlist.view-set #setlist-items {
     background-image:
       linear-gradient(180deg, var(--setlist-scrim-top), var(--setlist-scrim-bot)),
@@ -1023,7 +1099,7 @@ const TOKEN_KEY = "showLyricsReaderGithubToken";
 const ACTIVE_SET_KEY = "showLyricsReaderActiveSet";
 const GH_REPO = "EitanYarimi/show-lyrics-reader";
 /* Bump APP_VERSION on each release (shown small on the home screen). */
-const APP_VERSION = "1.0.43";
+const APP_VERSION = "1.0.44";
 
 function loadSongs() {
   let stored = null;
@@ -1372,6 +1448,142 @@ function toggleExtraSongs() {
   renderSetlist();
 }
 
+function formatClock(totalSec) {
+  const sec = Math.max(0, Math.round(Number(totalSec) || 0));
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return m + ":" + String(s).padStart(2, "0");
+}
+function listedSetSeconds(list) {
+  let total = 0;
+  let counted = 0;
+  (list || []).forEach((song) => {
+    const sec = parseDurationToSeconds(song && song.duration);
+    if (sec) {
+      total += sec;
+      counted += 1;
+    }
+  });
+  return { total, counted };
+}
+function listedSetDurationLabel(list) {
+  const { total, counted } = listedSetSeconds(list);
+  if (!counted) return "";
+  return formatClock(total);
+}
+function songTempo(song) {
+  const n = Number(song && song.tempo);
+  return isFinite(n) && n > 0 ? n : null;
+}
+function sameText(a, b) {
+  return String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
+}
+function gigInsightsHtml(list) {
+  const songs = list || [];
+  const { total, counted } = listedSetSeconds(songs);
+  const notes = [];
+  const first = songs[0];
+  const last = songs[songs.length - 1];
+  const midnight = songs.findIndex((s) => /midnight rider/i.test(s.title || ""));
+  const sweetHome = songs.findIndex((s) => /sweet home alabama/i.test(s.title || ""));
+
+  if (midnight === 0) {
+    notes.push("Opens with Midnight Rider, ready for the drum bit.");
+  } else if (midnight > 0) {
+    notes.push("Midnight Rider is song " + (midnight + 1) + ". The band likes it first for the drum bit.");
+  } else if (first) {
+    notes.push("Opens with " + (first.title || "Untitled") + ".");
+  }
+
+  if (midnight === 0 && songs[1]) {
+    const nextTempo = songTempo(songs[1]);
+    const openTempo = songTempo(songs[0]);
+    if (nextTempo && openTempo && nextTempo < openTempo + 8) {
+      notes.push("Song 2 should lift after the Midnight Rider groove. " + (songs[1].title || "The next song") + " stays close in tempo.");
+    } else if (songs[1]) {
+      notes.push("Song 2 is " + (songs[1].title || "Untitled") + ", the lift after the opener.");
+    }
+  }
+
+  if (sweetHome === songs.length - 1) {
+    notes.push("Closes with Sweet Home Alabama.");
+  } else if (sweetHome >= 0) {
+    notes.push("Sweet Home Alabama is song " + (sweetHome + 1) + ". It works best as the closer.");
+  } else if (last) {
+    notes.push("Closes with " + (last.title || "Untitled") + ".");
+  }
+
+  let slowIndex = -1;
+  songs.forEach((song, i) => {
+    const tempo = songTempo(song);
+    if (tempo == null) return;
+    if (slowIndex < 0 || tempo < songTempo(songs[slowIndex])) slowIndex = i;
+  });
+  if (slowIndex >= 0) {
+    const slow = songs[slowIndex];
+    if (slowIndex === 0 || slowIndex === songs.length - 1) {
+      notes.push((slow.title || "The slowest song") + " is the slowest song and should sit in the middle, not at the start or end.");
+    } else {
+      notes.push((slow.title || "The slowest song") + " is the slow song, at song " + (slowIndex + 1) + ".");
+    }
+    const after = songs[slowIndex + 1];
+    if (after) {
+      const slowTempo = songTempo(slow) || 0;
+      const afterTempo = songTempo(after) || 0;
+      if (afterTempo && afterTempo < slowTempo + 25) {
+        notes.push("After " + (slow.title || "the slow song") + ", " + (after.title || "the next song") + " should lift the room.");
+      } else {
+        notes.push("After " + (slow.title || "the slow song") + ", " + (after.title || "the next song") + " brings the energy back.");
+      }
+      const later = songs[slowIndex + 2];
+      if (later && songTempo(later) && afterTempo && songTempo(later) + 15 < afterTempo) {
+        notes.push((later.title || "The following song") + " drops the energy again right after that lift.");
+      }
+    }
+  }
+
+  for (let i = 0; i < songs.length - 1; i++) {
+    const a = songs[i];
+    const b = songs[i + 1];
+    if (a.artist && sameText(a.artist, b.artist)) {
+      notes.push((a.title || "Song " + (i + 1)) + " and " + (b.title || "song " + (i + 2)) + " are both " + a.artist + ".");
+    }
+    if (a.key && b.key && sameText(a.key, b.key)) {
+      notes.push((a.title || "Song " + (i + 1)) + " and " + (b.title || "song " + (i + 2)) + " are both in " + a.key + ".");
+    }
+    const ta = songTempo(a);
+    const tb = songTempo(b);
+    if (ta && tb && ta <= 105 && tb <= 105) {
+      notes.push((a.title || "Song " + (i + 1)) + " and " + (b.title || "song " + (i + 2)) + " are two slower songs in a row.");
+    }
+  }
+
+  const missing = songs.length - counted;
+  const timeLabel = counted ? formatClock(total) : "—";
+  const timeHint = counted
+    ? (missing ? counted + " songs timed" : "listed song time")
+    : "no durations yet";
+  const collapsed = gigInsightsCollapsed ? " collapsed" : "";
+  return `
+    <div class="insights-head">
+      <div class="insights-kicker">Set insights</div>
+      <button type="button" class="insights-toggle" onclick="toggleGigInsights()">${gigInsightsCollapsed ? "Show" : "Hide"}</button>
+    </div>
+    <div class="insights-stats">
+      <div class="insights-stat"><b>${songs.length}</b><span>songs</span></div>
+      <div class="insights-stat"><b>${timeLabel}</b><span>${timeHint}</span></div>
+    </div>
+    <div class="insights-details">
+      <ul>${notes.map((note) => `<li>${escapeHtml(note)}</li>`).join("")}</ul>
+      <p class="insights-note">Listed time does not include the drum bit, talking, or gaps between songs.</p>
+    </div>
+  `;
+}
+let gigInsightsCollapsed = false;
+function toggleGigInsights() {
+  gigInsightsCollapsed = !gigInsightsCollapsed;
+  renderSetlist();
+}
 function renderSetlist() {
   const container = document.getElementById("setlist-items");
   const screen = document.getElementById("screen-setlist");
@@ -1390,9 +1602,17 @@ function renderSetlist() {
       // Don't clobber an in-progress / recent GitHub sync status.
       if (!/Saving|Saved to GitHub|GitHub|device only|auth failed|sync failed/i.test(t)) {
         const count = list.length + " song" + (list.length === 1 ? "" : "s");
-        sub.textContent = extrasView ? ("Extra songs · " + count) : count;
+        const listed = extrasView ? "" : listedSetDurationLabel(list);
+        sub.textContent = extrasView ? ("Extra songs · " + count) : (listed ? count + " · " + listed : count);
       }
     }
+  }
+  if (!extrasView && list.length) {
+    const insights = document.createElement("div");
+    insights.id = "set-insights";
+    if (gigInsightsCollapsed) insights.classList.add("collapsed");
+    insights.innerHTML = gigInsightsHtml(list);
+    container.appendChild(insights);
   }
   list.forEach((song, i) => {
     const row = document.createElement("div");
