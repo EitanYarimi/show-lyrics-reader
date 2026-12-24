@@ -101,6 +101,7 @@
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body {
     margin: 0; padding: 0; height: 100%;
+    overflow: hidden;
     background: var(--bg); color: var(--text);
     font-family: var(--ui);
     -webkit-font-smoothing: antialiased;
@@ -111,8 +112,8 @@
   body {
     background: var(--bg);
   }
-  #app { height: 100%; display: flex; flex-direction: column; }
-  .screen { display: none; flex-direction: column; height: 100%; }
+  #app { height: 100%; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+  .screen { display: none; flex-direction: column; height: 100%; min-height: 0; overflow: clip; }
   .screen.active { display: flex; }
 
   /* ---------- Top bars ---------- */
@@ -211,7 +212,7 @@
   #screen-setlist.view-set #home-brand,
   #screen-setlist.view-set #home-label,
   #screen-setlist.view-set .bar-home { display: none; }
-  #setlist-items { flex: 1; overflow-y: auto; padding: 10px 12px 24px; }
+  #setlist-items { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 12px 24px; }
   #set-insights {
     background: var(--card);
     border: 1px solid var(--border);
@@ -367,6 +368,7 @@
   #screen-setlist.view-home #app-version { display: block; }
   #set-picks {
     flex: 1;
+    min-height: 0;
     overflow-y: auto;
     padding: 8px 16px 20px;
   }
@@ -509,7 +511,7 @@
   .btn:active { opacity: .8; }
 
   /* ---------- Editor screen ---------- */
-  #edit-body, #sets-body { flex: 1; overflow-y: auto; padding: 16px; }
+  #edit-body, #sets-body { flex: 1; min-height: 0; overflow-y: auto; padding: 16px; }
   .field { margin-bottom: 14px; }
   .field label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: .6px; font-family: var(--display); }
   .field input, .field textarea {
@@ -539,7 +541,12 @@
   }
 
   /* ---------- Reader screen ---------- */
-  #reader-topbar { background: var(--reader-top); }
+  #reader-topbar {
+    background: var(--reader-top);
+    flex-shrink: 0;
+    position: relative;
+    z-index: 12;
+  }
   #reader-reset-btn {
     margin-right: 8px;
     min-height: 40px;
@@ -547,14 +554,20 @@
     flex-shrink: 0;
   }
   #reader-scroll {
-    flex: 1; overflow-y: auto; padding: 45vh 22px 55vh;
+    flex: 1 1 0;
+    height: 0;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 45vh 22px 55vh;
     scroll-behavior: auto;
     background: var(--reader-bg);
     -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+    overscroll-behavior: contain;
   }
   #reader-scroll.playing {
-    overflow-y: hidden;
-    touch-action: none;
+    overflow-y: auto;
+    touch-action: pan-y;
   }
   .reader-confirm {
     position: absolute;
@@ -732,7 +745,7 @@
   .controls-row2 { display: flex; justify-content: center; gap: 18px; margin-top: 10px; font-size: 12px; color: var(--muted); }
   .controls-row2 span { display: flex; align-items: center; gap: 4px; }
 
-  #song-header { padding: 4px 12px 2px; text-align: center; min-width: 0; }
+  #song-header { padding: 4px 12px 2px; text-align: center; min-width: 72px; flex: 1 1 auto; }
   #song-header .title-line {
     display: flex;
     align-items: baseline;
@@ -764,6 +777,14 @@
     max-width: 42%;
   }
   #song-header .a:empty { display: none; }
+  @media (max-width: 720px) {
+    #reader-topbar { padding-left: 8px; padding-right: 8px; gap: 4px; }
+    #reader-reset-btn { margin-right: 4px; padding: 6px 8px; min-height: 36px; font-size: 13px; }
+    #song-header { padding-left: 6px; padding-right: 6px; min-width: 0; }
+    #song-header .t { font-size: 18px; }
+    #song-header .a { display: none; }
+    #reader-meta { display: none !important; }
+  }
   #announce-bar {
     display: none;
     flex-shrink: 0;
@@ -1165,7 +1186,7 @@ const TOKEN_KEY = "showLyricsReaderGithubToken";
 const ACTIVE_SET_KEY = "showLyricsReaderActiveSet";
 const GH_REPO = "EitanYarimi/show-lyrics-reader";
 /* Bump APP_VERSION on each release (shown small on the home screen). */
-const APP_VERSION = "1.0.47";
+const APP_VERSION = "1.0.48";
 
 function loadSongs() {
   let stored = null;
@@ -1485,9 +1506,15 @@ function changeFont(delta) {
 /* ============================================================
    NAVIGATION
    ============================================================ */
+function pinReaderFrame() {
+  const screen = document.getElementById("screen-reader");
+  if (screen && screen.scrollTop) screen.scrollTop = 0;
+  if (window.scrollY) window.scrollTo(0, 0);
+}
 function showScreen(name) {
   document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
   document.getElementById("screen-" + name).classList.add("active");
+  pinReaderFrame();
 }
 
 /* ============================================================
@@ -2888,6 +2915,7 @@ function startScrolling() {
   releaseSoloHold();
   isPlaying = true;
   userHoldingScroll = false;
+  pinReaderFrame();
   scrollEl.classList.add("playing");
   scrollEl.classList.remove("holding");
   const btn = document.getElementById("play-btn");
@@ -2928,6 +2956,7 @@ function stopScrolling() {
 }
 function scrollStep(ts) {
   if (!isPlaying) return;
+  pinReaderFrame();
   const scrollEl = document.getElementById("reader-scroll");
   if (!scrollEl) { stopScrolling(); return; }
 
@@ -3144,8 +3173,10 @@ readerScreenEl.addEventListener("pointermove", (e) => {
 });
 
 const readerScrollEl = document.getElementById("reader-scroll");
+let userScrollResumeTimer = null;
 readerScrollEl.addEventListener("scroll", () => {
   if (userHoldingScroll || !isPlaying) scrollPos = readerScrollEl.scrollTop;
+  if (userHoldingScroll) scheduleResumeAutoAfterUserScroll();
   updateProgress();
 });
 function pauseAutoForUserScroll() {
@@ -3160,14 +3191,26 @@ function resumeAutoAfterUserScroll() {
   scrollPos = readerScrollEl.scrollTop;
   lastTs = null;
 }
+function scheduleResumeAutoAfterUserScroll() {
+  clearTimeout(userScrollResumeTimer);
+  userScrollResumeTimer = setTimeout(resumeAutoAfterUserScroll, 220);
+}
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") resumeAutoAfterUserScroll();
 });
-readerScrollEl.addEventListener("wheel", () => {
-  if (isPlaying) return;
+readerScrollEl.addEventListener("pointerdown", () => {
+  if (!isPlaying) return;
   pauseAutoForUserScroll();
-  clearTimeout(readerScrollEl._wheelResume);
-  readerScrollEl._wheelResume = setTimeout(resumeAutoAfterUserScroll, 180);
+});
+readerScrollEl.addEventListener("pointerup", () => {
+  if (userHoldingScroll) scheduleResumeAutoAfterUserScroll();
+});
+readerScrollEl.addEventListener("pointercancel", () => {
+  if (userHoldingScroll) scheduleResumeAutoAfterUserScroll();
+});
+readerScrollEl.addEventListener("wheel", () => {
+  pauseAutoForUserScroll();
+  scheduleResumeAutoAfterUserScroll();
 }, { passive: true });
 
 /* Keyboard / bluetooth pedal support */
